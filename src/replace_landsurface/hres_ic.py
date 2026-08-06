@@ -44,6 +44,7 @@ def main():
     parser.add_argument('--start', required=True, type=pandas.to_datetime)
     parser.add_argument('--type', default="era5land")
     parser.add_argument('--hres_ic', type=Path)
+    parser.add_argument('--ostia')
     args = parser.parse_args()
     print(args)
 
@@ -51,12 +52,16 @@ def main():
     t = args.start.strftime("%Y%m%dT%H%MZ")
     print(args.mask, args.file, t)
 
+    if args.ostia.lower()!="true" and args.ostia.lower()!="false":
+        print("ostia argument must be either true or false")
+        raise
+
     # If necessary replace ERA5 land/surface fields with higher-resolution options
     if "era5land" in args.type:
-        replace_landsurface_with_ERA5land_IC.swap_land_era5land(args.mask, args.file, t)
+        replace_landsurface_with_ERA5land_IC.swap_land_era5land(args.mask, args.file, t, args.ostia.lower())
         shutil.move(args.file.as_posix(), args.file.as_posix().replace('.tmp', ''))
     elif "barra" in args.type:
-        replace_landsurface_with_BARRA2R_IC.swap_land_barra(args.mask, args.file, t)
+        replace_landsurface_with_BARRA2R_IC.swap_land_barra(args.mask, args.file, t, args.ostia.lower())
         shutil.move(args.file.as_posix(), args.file.as_posix().replace('.tmp', ''))
     elif "astart" in args.type:
         replace_landsurface_with_FF_IC.swap_land_ff(args.mask, args.file, args.hres_ic,t)

@@ -19,7 +19,6 @@ ROSE_DATA = os.environ.get('ROSE_DATA', "")
 # Base directory of the ERA5-land archive on NCI
 BARRA_DIR = os.path.join(ROSE_DATA, 'etc', 'barra_r2')
 
-
 class ReplaceOperator(mule.DataOperator):
     """ Mule operator for replacing the data"""
     def __init__(self):
@@ -156,7 +155,7 @@ def get_BARRA_nc_data(ncfname, FIELDN, wanted_dt, NLAYERS, bounds):
     return data.data
 
 
-def swap_land_barra(mask_fullpath, ec_cb_file_fullpath, ic_date):
+def swap_land_barra(mask_fullpath, ec_cb_file_fullpath, ic_date, use_ostia_flag):
     """
     Function to get the BARRA2-R data for all land/surface variables.
 
@@ -168,6 +167,8 @@ def swap_land_barra(mask_fullpath, ec_cb_file_fullpath, ic_date):
         Path to file with the coarser resolution data to be replaced with ".tmp" appended at end
     ic_date : string
         The date-time required in "%Y%m%d%H%M" format
+    use_ostia_flag : string
+        Either true or false, indicating if OSTIA daily-varying SSTs in use (so SSTs should no be replaced).
 
     Returns
     -------
@@ -200,7 +201,9 @@ def swap_land_barra(mask_fullpath, ec_cb_file_fullpath, ic_date):
     # Read in the surface temperature data from the archive
     BARRA_FIELDN = 'ts'
     indir = os.path.join(BARRA_DIR, '1hr',BARRA_FIELDN, 'latest')
+    print("............................",indir)
     barra_files = glob(os.path.join(indir, BARRA_FIELDN + '*' + yyyy + mm + '*nc'))
+    print(barra_files)
     barra_fname = indir + '/' + barra_files[0].split('/')[-1]
 
     # Work out the grid bounds using the surface temperature file
@@ -209,6 +212,15 @@ def swap_land_barra(mask_fullpath, ec_cb_file_fullpath, ic_date):
     # Read in the surface temperature data (and keep to use for replacement)
     data = get_BARRA_nc_data(barra_fname, BARRA_FIELDN, ic_z_date ,-1 ,bounds)
     surface_temp = data.copy()
+
+    if use_ostia_flag == "true":
+        print("use_ostia_flag == true, SSTs masked when replacing Skin Temperature")
+
+        d = iris.load(mask_fullpath.as_posix(), "land_binary_mask")
+        d = d[0]
+        mask_data = xr.DataArray.from_iris(d)
+        d=0
+        surface_temp=np.where(mask_data!=True,np.nan, surface_temp)
     
     # Read in the soil moisture data (and keep to use for replacement)
     BARRA_FIELDN = 'mrsol'

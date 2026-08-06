@@ -184,7 +184,7 @@ def get_ERA_nc_data(ncfname, FIELDN, wanted_dt, bounds):
     # Flip the data vertically because the era5-land latitudes are reversed in direction to the UM FF
     return data[::-1, :]
 
-def replace_in_ff(f, generic_era5_fname, ERA_FIELDN, multiplier, ic_z_date, mf_out, replace, bounds):
+def replace_in_ff(f, generic_era5_fname, ERA_FIELDN, multiplier, ic_z_date, mf_out, replace, bounds, use_ostia_flag="false",maskfname=""):
 
     current_data = f.get_data()
     era5_fname = generic_era5_fname.replace('FIELDN', ERA_FIELDN)
@@ -194,9 +194,23 @@ def replace_in_ff(f, generic_era5_fname, ERA_FIELDN, multiplier, ic_z_date, mf_o
     else:
       data = data * multiplier
     data = np.where(np.isnan(data), current_data, data)
+
+    if use_ostia_flag == "true":
+
+        print("use_ostia_flag == true, SSTs masked when replacing Skin Temperature")
+
+        current_data = f.get_data()
+
+        d = iris.load(maskfname, "land_binary_mask")
+        d = d[0]
+        mask_data = xr.DataArray.from_iris(d)
+        d=0
+        data=np.where(mask_data!=True,current_data, data)
+
+
     mf_out.fields.append(replace([f, data]))
 
-def swap_land_era5land(mask_fullpath, ic_file_fullpath, ic_date):
+def swap_land_era5land(mask_fullpath, ic_file_fullpath, ic_date,use_ostia_flag):
     """
     Function to get the ERA5-land data for all land/surface variables.
 
@@ -215,6 +229,7 @@ def swap_land_era5land(mask_fullpath, ic_file_fullpath, ic_date):
         The file is replaced with a version of itself holding the higher-resolution data.
     """
 
+    print("USE_OSTIA",use_ostia_flag)
 
     # create name of file to be replaced
     ic_file = ic_file_fullpath.parts[-1].replace('.tmp', '')
@@ -280,7 +295,7 @@ def swap_land_era5land(mask_fullpath, ic_file_fullpath, ic_date):
           replace_in_ff(f, generic_era5_fname, 'stl1', -1, ic_z_date, mf_out, replace, bounds)
 
       elif f.lbuser4 == 24:
-        replace_in_ff(f, generic_era5_fname, 'skt', -1, ic_z_date, mf_out, replace, bounds)
+        replace_in_ff(f, generic_era5_fname, 'skt', -1, ic_z_date, mf_out, replace, bounds,use_ostia_flag=use_ostia_flag, maskfname=mask_fullpath.as_posix())
       else:
         mf_out.fields.append(f)
    
